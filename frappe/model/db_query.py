@@ -237,11 +237,17 @@ class DatabaseQuery:
 			self.save_user_settings_fields = save_user_settings_fields
 			self.update_user_settings()
 
-		if pluck:
-			return [d[pluck] for d in result]
-
+		# Mask before plucking. `pluck` reduces each row to a single scalar, so
+		# masking must run on the dict rows first. If we plucked first, the
+		# scalar list would later be treated as rows by `mask_list_results`
+		# (e.g. exploding "P-1156" into ('P','-','1',...) or raising TypeError
+		# on numeric fields). See thspacecode/frappe#1 for the query-builder
+		# counterpart of this fix.
 		if self.doctype and result:
 			result = self.mask_fields(result)
+
+		if pluck:
+			return [d[pluck] for d in result]
 
 		return result
 
